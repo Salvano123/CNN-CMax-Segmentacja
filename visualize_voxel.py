@@ -22,7 +22,7 @@ def main():
     print(f"Załadowano {loader.num_events} oryginalnych zdarzeń.")
 
     batch_size = 5000
-    start_idx = 10000
+    start_idx = 10000*200
     end_idx = start_idx + batch_size
     num_bins = 5
 
