@@ -11,7 +11,7 @@ class CMaxLoss(nn.Module):
         ts = events[:, 0]
         x = events[:, 1]
         y = events[:, 2]
-        p = events[:, 3] # Polaryzacja
+        p = events[:, 3]
 
         maxTs = ts[-1]
         minTs = ts[0]

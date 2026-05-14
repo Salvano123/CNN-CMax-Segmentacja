@@ -44,7 +44,7 @@ def main():
     NUM_CLASSES = 8
     NUM_BINS = 5
     BATCH_SIZE = 5000
-    NUM_EPOCHS = 200  # Przy pełnym datasecie 30 epok to już bardzo dużo czasu
+    NUM_EPOCHS = 200
 
     os.makedirs("checkpoints", exist_ok=True)
     os.makedirs("epoch_results", exist_ok=True)
@@ -117,20 +117,16 @@ def main():
                 loss_k = criterion(events, v_opt, event_weights=probs_k)
                 batch_loss += loss_k
 
-            # ---> TUTAJ KOŃCZY SIĘ PĘTLA FOR K <---
-
 
             # Upewniamy się, że batch_loss to tensor
             if isinstance(batch_loss, torch.Tensor):
                 total_loss = batch_loss
 
-                total_loss.backward()  # Teraz wykonuje się tylko RAZ na paczkę!
+                total_loss.backward()
                 optimizer.step()
                 epoch_loss += total_loss.item()
                 pbar.set_postfix(L=f"{total_loss.item():.2f}")
-            # =========================================================
 
-            # Jeśli to ostatni batch w epoce, zapisz dane do narysowania
             if batch_idx == len(batch_starts) - 1:
                 last_vis_data = {
                     "summed": torch.sum(voxel_grid, dim=0).cpu().numpy(),
@@ -163,7 +159,6 @@ def main():
                     best_loss = avg_epoch_loss
                     print(f"[*] Znaleziono nowy najlepszy model (Loss: {best_loss:.4f})! Zapisuję...")
 
-                    # Zapisujemy pod jedną, stałą nazwą - nadpisując poprzedni słabszy model
                     torch.save(model.state_dict(), "unet_best_cmax.pth")
 
 
