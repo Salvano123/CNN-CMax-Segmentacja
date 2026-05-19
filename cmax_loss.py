@@ -94,4 +94,4 @@ class CMaxLoss(nn.Module):
         iwe = self.calculate_iwe(warped_events, dt, event_weights)
         variance = self.variance_loss(iwe)
 
-        return -variance
+        return -variance, iwe

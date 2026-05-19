@@ -92,16 +92,15 @@ class ShapeLoader:
             return torch.zeros((num_bins, H, W), dtype=torch.float32, device=self.device)
 
         t = events[:, 0]
-        # Zaokrąglamy ułamkowe współrzędne (z rectify) do całkowitych pikseli
-        x = events[:, 1].round().long()
-        y = events[:, 2].round().long()
+        x = events[:, 1]
+        y = events[:, 2]
         p = events[:, 3]
 
         # Konwersja polaryzacji {0, 1} na {-1, 1}
         if p.min() >= 0:
             p = (p * 2.0) - 1.0
 
-        # Maska bezpieczeństwa, by nie wyjść poza tablicę po zaokrągleniu
+        # Maska bezpieczeństwa
         valid_mask = (x >= 0) & (x < W) & (y >= 0) & (y < H)
         t, x, y, p = t[valid_mask], x[valid_mask], y[valid_mask], p[valid_mask]
 
@@ -117,10 +116,9 @@ class ShapeLoader:
 
         # 2. Indeksy warstw czasowych
         t0 = t_norm.floor().long()
-        t1 = t0 + 1
-        t1 = torch.clamp(t1, max=num_bins - 1)
+        t1 = (t0 + 1).clamp(max=num_bins - 1)
 
-        # 3. Wagi interpolacji
+        # 3. Wagi interpolacji czasowej
         w0 = t1.float() - t_norm
         w1 = t_norm - t0.float()
 
@@ -128,16 +126,27 @@ class ShapeLoader:
         w0[t0 == t1] = 1.0
         w1[t0 == t1] = 0.0
 
-        # 4. Inicjalizacja i akumulacja (scatter_add_)
+        # 4. Bilinear voting: indeksy przestrzenne i wagi
+        x0 = x.floor().long()
+        y0 = y.floor().long()
+        x1 = (x0 + 1).clamp(max=W - 1)
+        y1 = (y0 + 1).clamp(max=H - 1)
+
+        dx = x - x0.float()
+        dy = y - y0.float()
+
+        wx0, wx1 = 1.0 - dx, dx
+        wy0, wy1 = 1.0 - dy, dy
+
+        # 5. Inicjalizacja i akumulacja (scatter_add_)
         voxel_grid = torch.zeros((num_bins, H, W), dtype=torch.float32, device=self.device)
+        flat = voxel_grid.view(-1)
 
-        idx0 = t0 * H * W + y * W + x
-        idx1 = t1 * H * W + y * W + x
-
-        val0 = p * w0
-        val1 = p * w1
-
-        voxel_grid.view(-1).scatter_add_(0, idx0, val0)
-        voxel_grid.view(-1).scatter_add_(0, idx1, val1)
+        for tb, wt in [(t0, w0), (t1, w1)]:
+            base = tb * (H * W)
+            flat.scatter_add_(0, base + y0 * W + x0, p * wt * wy0 * wx0)
+            flat.scatter_add_(0, base + y0 * W + x1, p * wt * wy0 * wx1)
+            flat.scatter_add_(0, base + y1 * W + x0, p * wt * wy1 * wx0)
+            flat.scatter_add_(0, base + y1 * W + x1, p * wt * wy1 * wx1)
 
         return voxel_grid
